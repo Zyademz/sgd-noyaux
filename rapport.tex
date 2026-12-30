@@ -1,0 +1,169 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[french]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\newtheorem{theoreme}{Théorème}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemme}{Lemme}
+\newtheorem{corollaire}{Corollaire}
+\newcommand{\R}{\mathbb{R}}\newcommand{\E}{\mathbb{E}}\newcommand{\Hk}{\mathcal{H}}\newcommand{\N}{\mathcal{N}}
+\newcommand{\ps}[2]{\langle #1,#2\rangle}\newcommand{\norm}[1]{\lVert #1\rVert}
+\DeclareMathOperator{\Tr}{Tr}
+\title{Apprendre une donnée à la fois :\\ pourquoi moyenner la descente de gradient stochastique}
+\author{Zyade Mziouid\\ \small Télécom SudParis (2A) et M1 MFA, Université Paris Cité}
+\date{Décembre 2026}
+\begin{document}
+\maketitle
+\begin{abstract}\noindent
+La descente de gradient stochastique (SGD) n'utilise qu'une donnée par étape. À pas constant, elle ne converge pas : elle oscille autour de la solution, à une hauteur que l'on calcule ici exactement. Il suffit pourtant de moyenner les itérés pour retrouver une erreur en $1/n$, sans hypothèse de forte convexité. Ce rapport démontre ce résultat de Bach et Moulines dans un espace de Hilbert, ce qui couvre aussi les noyaux. Un seul passage sur les données suffit alors pour atteindre la vitesse $1/\sqrt n$, le pas jouant le rôle de la régularisation.
+\end{abstract}
+
+\section{Cadre}
+Soit $\Hk$ un espace de Hilbert séparable. On observe des couples i.i.d.\ $(x_t,y_t)\in\Hk\times\R$ tels que
+\[y_t=\ps{x_t}{w_*}+\varepsilon_t,\qquad \norm{x_t}\le R,\qquad \E[\varepsilon_t\,|\,x_t]=0,\qquad \E[\varepsilon_t^2\,|\,x_t]\le s^2.\]
+Deux cas nous intéressent : $\Hk=\R^d$ (régression linéaire), et $\Hk$ un RKHS avec $x_t=k(X_t,\cdot)$, où $\ps{x_t}{w}=w(X_t)$ (régression à noyau). On veut minimiser $F(w)=\frac12\E[(y-\ps xw)^2]$. Soit $H=\E[x\otimes x]$, c'est-à-dire $Hu=\E[\ps xu\,x]$. C'est un opérateur positif de trace $\le R^2$, et
+\[F(w)-F(w_*)=\tfrac12\ps{w-w_*}{H(w-w_*)}.\]
+On note $L$ et $\mu$ la plus grande et la plus petite valeur propre de $H$. La SGD à pas constant $\gamma$ est
+\begin{equation}\label{eq:sgd}
+w_t=w_{t-1}-\gamma\big(\ps{x_t}{w_{t-1}}-y_t\big)x_t .
+\end{equation}
+La direction suivie est celle du gradient en moyenne : $\E[(\ps{x_t}w-y_t)x_t]=H(w-w_*)=\nabla F(w)$.
+
+\section{Le gradient exact, puis le plateau de la SGD}
+\begin{proposition}[Gradient exact]\label{prop:gd}
+Soit $w_t=w_{t-1}-\gamma\nabla F(w_{t-1})$ avec $0<\gamma\le1/L$. Alors
+\[F(w_t)-F(w_*)\le(1-\gamma\mu)^{2t}\big(F(w_0)-F(w_*)\big)\quad\text{et}\quad F(w_t)-F(w_*)\le\frac{\norm{w_0-w_*}^2}{4e\,\gamma t}.\]
+\end{proposition}
+\begin{proof}
+On a $w_t-w_*=(I-\gamma H)^t(w_0-w_*)$. Dans une base propre de $H$, de valeurs propres $h_i$, l'excès de risque vaut $\frac12\sum_ih_i(1-\gamma h_i)^{2t}a_i^2$, où $a_i$ sont les coordonnées de $w_0-w_*$. La première borne vient de $1-\gamma h_i\le1-\gamma\mu$. Pour la seconde, $h(1-\gamma h)^{2t}\le he^{-2\gamma th}\le\frac1{2e\gamma t}$.
+\end{proof}
+
+Pour la SGD, notons $\delta_t=w_t-w_*$. L'équation \eqref{eq:sgd} devient $\delta_t=\delta_{t-1}-\gamma\ps{x_t}{\delta_{t-1}}x_t+\gamma\varepsilon_tx_t$. En développant le carré et en prenant l'espérance (les termes croisés en $\varepsilon_t$ s'annulent),
+\begin{equation}\label{eq:etape}
+\begin{aligned}
+\E\norm{\delta_t}^2&=\E\norm{\delta_{t-1}}^2-2\gamma\,\E\ps{\delta_{t-1}}{H\delta_{t-1}}+\gamma^2\,\E\big[\norm{x_t}^2(\ps{x_t}{\delta_{t-1}}^2+\varepsilon_t^2)\big]\\
+&\le\E\norm{\delta_{t-1}}^2-\gamma(2-\gamma R^2)\,\E\ps{\delta_{t-1}}{H\delta_{t-1}}+\gamma^2s^2R^2 ,
+\end{aligned}
+\end{equation}
+avec égalité si $\norm{x_t}=R$ et $\E[\varepsilon_t^2|x_t]=s^2$. Tout le reste découle de cette ligne.
+
+\begin{proposition}[Plateau]\label{prop:plateau}
+Supposons $\norm{x_t}=R$, $\E[\varepsilon_t^2|x_t]=s^2$, $\mu>0$ et $0<\gamma<2/R^2$. Alors
+\[\frac1n\sum_{t=0}^{n-1}\E\big[F(w_t)-F(w_*)\big]\ \xrightarrow[n\to\infty]{}\ \frac{\gamma\,s^2R^2}{2(2-\gamma R^2)}\,.\]
+\end{proposition}
+\begin{proof}
+On somme \eqref{eq:etape}, qui est une égalité, de $t=1$ à $n$ :
+\[\gamma(2-\gamma R^2)\,\frac1n\sum_{t=0}^{n-1}\E\ps{\delta_t}{H\delta_t}=\gamma^2s^2R^2+\frac{\norm{\delta_0}^2-\E\norm{\delta_n}^2}n .\]
+Or $\ps\delta{H\delta}\ge\mu\norm\delta^2$, donc \eqref{eq:etape} donne $\E\norm{\delta_t}^2\le q\,\E\norm{\delta_{t-1}}^2+\gamma^2s^2R^2$, avec $q=1-\gamma(2-\gamma R^2)\mu\in[0,1[$. La suite $\E\norm{\delta_n}^2$ est bornée et le dernier terme tend vers 0.
+\end{proof}
+
+L'erreur moyenne ne tend donc pas vers 0. Réduire le pas abaisse le plateau, mais ralentit l'oubli du point de départ.
+
+\section{Moyenner les itérés}
+Soit $\bar w_n=\frac1n\sum_{t=0}^{n-1}w_t$. L'idée de moyenner remonte notamment à Polyak et Juditsky \cite{polyak}. La proposition \ref{prop:plateau} porte sur la \emph{moyenne des erreurs}. Celle qui suit porte sur l'\emph{erreur de la moyenne} : les oscillations se compensent. On note $\N(\lambda)=\Tr\big(H(H+\lambda)^{-1}\big)\le R^2/\lambda$ la dimension effective.
+
+\begin{theoreme}\label{th:moyenne}
+Si $0<\gamma<1/R^2$, alors
+\[\E\big[F(\bar w_n)-F(w_*)\big]\le\frac1{2n}\bigg(\frac{s\sqrt{D_n}}{1-\sqrt{\gamma R^2}}+\frac{\norm{w_0-w_*}}{\sqrt\gamma}\bigg)^2,\qquad D_n=\Tr\Big[\big(I-(I-\gamma H)^n\big)^2\Big],\]
+et $D_n\le\min\big(\dim\Hk,\ 2\,\N(\tfrac1{\gamma n})\big)$.
+\end{theoreme}
+
+Avec $D_n\le d$, c'est le théorème 1 de Bach et Moulines \cite{bach}, dont je suis la méthode. Ni $\mu$ ni le conditionnement n'apparaissent.
+
+\begin{corollaire}\label{cor}
+\emph{(a)} Dans $\R^d$, avec $\gamma=\frac1{4R^2}$ : $\ \E[F(\bar w_n)-F(w_*)]\le\frac2n\big(s\sqrt d+R\norm{w_0-w_*}\big)^2$.
+
+\emph{(b)} En toute dimension, avec $\gamma=\frac1{4R^2\sqrt n}$ et $w_0=0$ : $\ \E[F(\bar w_n)-F(w_*)]\le\frac1{\sqrt n}\big(s+\sqrt2\,R\norm{w_*}\big)^2$.
+\end{corollaire}
+\begin{proof}
+(a) On a $1-\sqrt{\gamma R^2}=\frac12$ et $1/\sqrt\gamma=2R$. (b) On a $1-\sqrt{\gamma R^2}\ge\frac12$, $D_n\le2R^2\gamma n=\frac{\sqrt n}2$ et $1/\sqrt\gamma=2Rn^{1/4}$. La borne vaut donc au plus $\frac1{2n}\big(\sqrt2\,s\,n^{1/4}+2R\norm{w_*}n^{1/4}\big)^2$.
+\end{proof}
+
+\subsection*{Preuve du théorème \ref{th:moyenne}}
+La récurrence sur $\delta_t$ est linéaire : $\delta_t=\beta_t+\eta_t$, où $\beta$ part de $\delta_0$ sans bruit et $\eta$ part de 0 avec le bruit. Par l'inégalité de Minkowski pour la norme $(\E\ps\cdot{H\,\cdot})^{1/2}$, il suffit de borner $\bar\beta_n$ et $\bar\eta_n$ séparément.
+
+\paragraph{Point de départ.} On applique \eqref{eq:etape} à $\beta$ avec $s=0$, et on somme. Comme $2-\gamma R^2\ge1$, on obtient $\gamma\sum_{t<n}\E\ps{\beta_t}{H\beta_t}\le\norm{\delta_0}^2$. Par convexité, $\E\ps{\bar\beta_n}{H\bar\beta_n}\le\frac{\norm{\delta_0}^2}{\gamma n}$.
+
+\paragraph{Bruit.} La difficulté est que $\eta$ est multiplié à chaque étape par une matrice aléatoire $I-\gamma x_t\otimes x_t$. On commence par le cas où cette matrice est remplacée par sa moyenne.
+
+\begin{lemme}\label{lem:fixe}
+Soit $\zeta_t=(I-\gamma H)\zeta_{t-1}+\gamma\xi_t$, $\zeta_0=0$, où $\E[\xi_t\,|\,\text{passé}]=0$ et $\E[\xi_t\otimes\xi_t]\preceq cH$. Alors $\E[\zeta_t\otimes\zeta_t]\preceq\gamma c\,I$ et $\E\ps{\bar\zeta_n}{H\bar\zeta_n}\le\frac{c\,D_n}n$.
+\end{lemme}
+\begin{proof}
+Les $\xi_t$ sont décorrélés, donc $\E[\zeta_t\otimes\zeta_t]\preceq\gamma^2c\sum_{j\ge0}(I-\gamma H)^{2j}H$. Sur une valeur propre $h>0$, la somme vaut $\frac{h}{1-(1-\gamma h)^2}=\frac1{\gamma(2-\gamma h)}\le\frac1\gamma$, ce qui donne la première borne. Pour la seconde, $\bar\zeta_n=\frac1n\sum_{k=1}^{n-1}A_{n-k}\xi_k$ avec $A_m=\gamma\sum_{j=0}^{m-1}(I-\gamma H)^j$, et $A_mH=I-(I-\gamma H)^m$. Donc
+\[\E\ps{\bar\zeta_n}{H\bar\zeta_n}=\frac1{n^2}\sum_{k=1}^{n-1}\Tr\big(A_{n-k}HA_{n-k}\,\E[\xi_k\otimes\xi_k]\big)\le\frac c{n^2}\sum_{k=1}^{n-1}\Tr\big((A_{n-k}H)^2\big)\le\frac{c\,D_n}n .\qedhere\]
+\end{proof}
+
+On corrige ensuite l'approximation, couche par couche. Soit $\eta^0$ la suite du lemme avec $\xi_t^0=\varepsilon_tx_t$, puis, pour $r\ge1$, $\eta^r$ celle avec $\xi_t^r=(H-x_t\otimes x_t)\,\eta_{t-1}^{r-1}$. Posons $c_r=s^2(\gamma R^2)^r$ et montrons par récurrence que $\E[\xi_t^r\otimes\xi_t^r]\preceq c_rH$. Pour $r=0$, c'est l'hypothèse sur $\varepsilon_t$. Si c'est vrai au rang $r-1$, le lemme donne $\E[\eta^{r-1}_{t-1}\otimes\eta^{r-1}_{t-1}]\preceq\gamma c_{r-1}I$. Comme $x_t$ est indépendant du passé et que retrancher la moyenne diminue la covariance,
+\[\E[\xi_t^r\otimes\xi_t^r]\preceq\gamma c_{r-1}\,\E\big[(x_t\otimes x_t)^2\big]=\gamma c_{r-1}\,\E\big[\norm{x_t}^2\,x_t\otimes x_t\big]\preceq\gamma R^2c_{r-1}H=c_rH .\]
+
+Le reste $\alpha_t=\eta_t-\sum_{i\le r}\eta_t^i$ vérifie $\alpha_t=(I-\gamma x_t\otimes x_t)\alpha_{t-1}+\gamma\xi_t^{r+1}$. Comme $\norm{I-\gamma x_t\otimes x_t}\le1$, on a $(\E\norm{\alpha_t}^2)^{1/2}\le\gamma t\,(c_{r+1}\Tr H)^{1/2}$, qui tend vers 0 quand $r\to\infty$, à $t$ fixé. On peut donc sommer toutes les couches, et par Minkowski et le lemme,
+\[\big(\E\ps{\bar\eta_n}{H\bar\eta_n}\big)^{1/2}\le\sum_{r\ge0}\sqrt{\frac{c_rD_n}n}=\frac{s\sqrt{D_n/n}}{1-\sqrt{\gamma R^2}} .\]
+
+\paragraph{Borne sur $D_n$.} Chaque valeur propre de $I-(I-\gamma H)^n$ est dans $[0,1]$, donc $D_n\le\dim\Hk$. Avec $u=\gamma nh$, elle est aussi au plus $\min(1,u)\le\frac{2u}{1+u}$. Donc $D_n\le\sum_i\frac{2\gamma nh_i}{1+\gamma nh_i}=2\N(\frac1{\gamma n})$.\hfill$\square$
+
+\section{Le nombre d'étapes comme régularisation}
+L'inégalité $\min(1,u)\le2u/(1+u)$ qu'on vient d'utiliser dit davantage : la quantité $1/(\gamma n)$ joue le rôle du $\lambda$ de la régression ridge. On peut le rendre précis pour le gradient sur des données fixées.
+
+Soient $K$ la matrice de Gram d'un noyau avec $k(x,x)\le1$ et $0<\gamma\le1$. La descente de gradient sur $\frac1{2n}\sum_i(f(X_i)-y_i)^2$ dans le RKHS, depuis $f=0$, donne après $t$ étapes les prédictions $\big(I-(I-\frac\gamma nK)^t\big)y$. La régression ridge à noyau (KRR) donne $K(K+n\lambda)^{-1}y$. Dans la base propre de $K/n$, chacune multiplie la coordonnée de $y$ associée à $\mu_i$ par un \emph{filtre} :
+\[e_t(\mu)=1-(1-\gamma\mu)^t,\qquad r_\lambda(\mu)=\frac\mu{\mu+\lambda}.\]
+
+\begin{proposition}\label{prop:filtre}
+Avec $\lambda=\frac1{\gamma t}$, on a $r_\lambda\le e_t\le2r_\lambda$ sur $[0,1]$. Par conséquent, si $y_i=f^*(X_i)+\varepsilon_i$ avec $X_i$ fixés et des bruits centrés, décorrélés et de variance $s^2$, le risque moyen sur les données du gradient arrêté à $t$ est au plus 4 fois celui de la KRR.
+\end{proposition}
+\begin{proof}
+Soit $u=\gamma t\mu$, de sorte que $r_\lambda(\mu)=\frac u{1+u}$. D'une part $(1-\gamma\mu)^t\le e^{-u}\le\frac1{1+u}$, donc $e_t\ge r_\lambda$. D'autre part $e_t\le\min(1,u)\le\frac{2u}{1+u}$. Le risque d'un filtre $\phi$ est $\frac1n\sum_i(1-\phi(\mu_i))^2a_i^2+\frac{s^2}n\sum_i\phi(\mu_i)^2$, où $a_i$ sont les coordonnées de $(f^*(X_j))_j$. En passant de $r_\lambda$ à $e_t$, le premier terme diminue et le second est multiplié par au plus 4.
+\end{proof}
+
+Ali, Kolter et Tibshirani \cite{ali} obtiennent un meilleur facteur, 1,69, pour la version en temps continu et le risque d'estimation.
+
+\section{Expériences}
+\paragraph{Protocole.} Pour les figures \ref{fig:traj} et \ref{fig:pas}, $d=20$, $s=0{,}5$, et $x$ a pour coordonnées $\pm\sqrt{h_i}$ avec des signes aléatoires : alors $H=\mathrm{diag}(h_i)$ et $\norm x=R=1$ exactement. Les $h_i$ sont en progression géométrique.
+
+\paragraph{Trajectoires.} La figure \ref{fig:traj} montre les trois comportements. La SGD plafonne : à $0{,}043$ pour $\gamma=0{,}5$, contre $0{,}042$ selon la proposition \ref{prop:plateau}. Avec un pas 25 fois plus petit, elle plafonne plus bas mais plus tard. La moyenne, elle, continue de décroître avec une pente de $-0{,}97$. Après $10^5$ étapes, son erreur est de $3{,}3\cdot10^{-5}$, proche de $\frac{s^2d}{2n}=2{,}5\cdot10^{-5}$, l'ordre de grandeur optimal. La borne du théorème est vraie mais pessimiste, d'un facteur 13 environ.
+\begin{figure}[!htb]\centering
+\includegraphics[width=.8\linewidth]{figures/fig1_trajectoires.png}
+\caption{Excès de risque moyen sur 100 essais, conditionnement 50.}\label{fig:traj}
+\end{figure}
+
+\paragraph{Pas et conditionnement.} À gauche de la figure \ref{fig:pas}, la formule du plateau est vérifiée à moins de 2\,\% près, pour des pas allant de 0,01 à 1,5. À droite, on compare avec le choix classique d'un pas $1/(\mu t)$, ici plafonné à $1/2$. Il est aussi bon quand le problème est bien conditionné, mais son erreur est environ 200 fois plus grande que celle de la moyenne pour un conditionnement de $10^4$. Il demande en plus de connaître $\mu$. La moyenne à pas constant n'est pas affectée, comme le prévoit le théorème.
+\begin{figure}[!htb]\centering
+\includegraphics[width=.86\linewidth]{figures/fig2_pas.png}
+\caption{À gauche : plateau mesuré et calculé. À droite : effet du conditionnement (200 essais).}\label{fig:pas}
+\end{figure}
+
+\paragraph{Arrêt précoce.} La figure \ref{fig:arret} compare le gradient arrêté à $t$ et la KRR pour $\lambda=1/(\gamma t)$, sur 500 points, avec la cible du projet sur la \href{https://github.com/Zyademz/krr-random-features}{KRR}. Les deux courbes de risque ont la même forme en U. Le rapport entre elles ne dépasse pas 1,24, loin du facteur 4 garanti. Aux meilleurs réglages, l'arrêt précoce fait même un peu mieux ($0{,}0016$ contre $0{,}0018$).
+\begin{figure}[!htb]\centering
+\includegraphics[width=.86\linewidth]{figures/fig3_arret_precoce.png}
+\caption{Arrêter tôt et régulariser ont presque le même effet.}\label{fig:arret}
+\end{figure}
+
+\paragraph{Un seul passage avec un noyau.} La figure \ref{fig:noyau} compare la SGD moyennée, qui voit chaque donnée une fois, à la KRR avec $\lambda=1/(\gamma n)$. Avec $\gamma=1/\sqrt n$, la pente est de $-0{,}41$, contre $-0{,}44$ pour la KRR. C'est un peu moins que $-1/2$ : à ces tailles, le régime du corollaire \ref{cor} n'est pas encore atteint. Avec $\gamma=1/2$, l'erreur est bien plus faible, avec une pente proche de $-1{,}4$ pour les deux méthodes, car la cible est très régulière. Dans tous les cas, la SGD paie un surcoût stable de 35 à 48\,\%. En échange, elle coûte $O(n^2)$ opérations au lieu de $O(n^3)$, et traite les données au fil de l'eau.
+\begin{figure}[!htb]\centering
+\includegraphics[width=.8\linewidth]{figures/fig4_noyaux.png}
+\caption{Erreur $\E[(\hat f-f^*)^2]$, soit deux fois l'excès de risque défini plus haut ; moyenne sur 5 jeux de données.}\label{fig:noyau}
+\end{figure}
+
+\paragraph{Données réelles.} On apprend à reconnaître si un chiffre manuscrit est pair, sur 1200 images de scikit-learn, avec un noyau gaussien et $\gamma=1/2$ (figure \ref{fig:chiffres}). Après un seul passage, l'erreur est de 1,8\,\% pour la moyenne et de 1,2\,\% pour le dernier itéré, contre 0,5\,\% pour la KRR. Il faut une dizaine de passages pour la rejoindre. \emph{Ici, le dernier itéré fait donc mieux que la moyenne} : il y a peu de bruit, et la moyenne garde longtemps la trace du départ $f=0$. C'est le terme $\norm{w_0-w_*}/\sqrt\gamma$ du théorème qui domine. Le remède connu est de ne moyenner que la fin de la trajectoire \cite{jain} : avec la seconde moitié seulement, l'erreur après un passage descend à 1,3\,\%, presque comme le dernier itéré, tout en gardant la réduction du bruit. Au-delà de 10 passages, les écarts ne sont plus significatifs : 0,1\,\% correspond à moins d'une image sur les 597 du test.
+\begin{figure}[!htb]\centering
+\includegraphics[width=.62\linewidth]{figures/fig5_chiffres.png}
+\caption{Erreur de test sur les chiffres manuscrits, moyenne sur 10 découpages.}\label{fig:chiffres}
+\end{figure}
+
+\section{Limites et suite}
+Le théorème suppose les données bornées, un modèle bien spécifié et $w_*\in\Hk$. Il ne couvre qu'un seul passage : dès le deuxième, les itérés dépendent de données déjà vues. La vitesse $1/\sqrt n$ du corollaire \ref{cor} est celle du pire cas. Dieuleveut et Bach \cite{dieuleveut} traitent le cas général et obtiennent les vitesses optimales selon la régularité de la cible et la décroissance du spectre, y compris quand $w_*\notin\Hk$.
+
+L'expérience sur les chiffres montre aussi que la meilleure combinaison des itérés dépend du rapport entre le bruit et la distance au départ, qu'on ne connaît pas. Une suite naturelle est de choisir la fraction à moyenner à partir des données, par exemple par validation au fil de l'eau, puisque chaque nouvelle donnée peut servir de test avant de servir à l'apprentissage.
+
+\begin{thebibliography}{9}\small\setlength{\itemsep}{1pt}
+\bibitem{polyak} B. Polyak, A. Juditsky. \emph{Acceleration of stochastic approximation by averaging}. SIAM Journal on Control and Optimization 30, 1992.
+\bibitem{bach} F. Bach, E. Moulines. \emph{Non-strongly-convex smooth stochastic approximation with convergence rate $O(1/n)$}. NIPS, 2013. \href{https://arxiv.org/abs/1306.2119}{arXiv:1306.2119}.
+\bibitem{dieuleveut} A. Dieuleveut, F. Bach. \emph{Nonparametric stochastic approximation with large step-sizes}. Annals of Statistics 44(4), 2016. \href{https://arxiv.org/abs/1408.0361}{arXiv:1408.0361}.
+\bibitem{ali} A. Ali, J. Z. Kolter, R. Tibshirani. \emph{A Continuous-Time View of Early Stopping for Least Squares Regression}. AISTATS, 2019. \href{https://arxiv.org/abs/1810.10082}{arXiv:1810.10082}.
+\bibitem{jain} P. Jain, S. Kakade, R. Kidambi, P. Netrapalli, A. Sidford. \emph{Parallelizing Stochastic Gradient Descent for Least Squares Regression: Mini-batching, Averaging, and Model Misspecification}. JMLR 18(223), 2018. \href{https://arxiv.org/abs/1610.03774}{arXiv:1610.03774}.
+\end{thebibliography}
+\end{document}
